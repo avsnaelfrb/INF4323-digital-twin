@@ -8,8 +8,9 @@ Digital Twin for an ESP8266 mini car: Vue 3 + Three.js dashboard, FastAPI backen
 
 ## Current state (check before assuming)
 
-- This is early Phase 1: `frontend/` is still the stock Vue+Vite template (`HelloWorld.vue`) plus Three.js, `backend/main.py` just prints. FastAPI, MQTT and tests are not installed yet.
-- No git repo, no CI, no lint/format config, no test runner, no `uv.lock`, no `.venv`.
+- This is Phase 2 frontend: a dashboard (`src/App.vue`) + 3D scene (`src/three/scene.ts`, rendered by `src/components/TwinScene.vue`), fed by mock simulation (`src/services/mockTelemetry.ts`) through the contract in `src/types/digitalTwin.ts`. Backend/`main.py` still just prints (FastAPI/MQTT deferred until the device exists).
+- Backend is not running, so every frontend value comes from the mock source. Do not treat it as device data.
+- No CI, no lint/format config, no test runner, no `uv.lock`, no `.venv`.
 - Phases are sequential. Implement one phase and meet its acceptance criteria before moving on.
 
 ## Commands
@@ -31,11 +32,12 @@ Deno is the package manager and task runner; it is not the app runtime or build 
 
 ## Architecture rules that are easy to violate
 
-- Backend owns the Digital Twin State; frontend only renders what it receives. Never derive sensor state in the frontend.
-- Keep three states separate: physical (device-reported), virtual (visualization/simulation), connection (link health). Do not collapse them into one status variable.
+- Backend owns the Digital Twin State; frontend only renders what it receives. Never derive sensor state in the frontend. Until the backend exists, the contract lives in `frontend/src/types/digitalTwin.ts` and must be mirrored by backend schemas later.
+- Keep three states separate: physical (device-reported), virtual (visualization/simulation), connection (link health). Do not collapse them into one status variable. `DigitalTwinState` nests them as `physical`, `virtual`, `connection`; only `virtual` is derived by the frontend from physical data.
 - Connection status needs heartbeat/timeout; stale data must not be shown as current. Sensor values that are missing are not zero.
 - Simulation mode and physical mode must share the same state shape, and the active mode must be visible in the UI. Never mix them silently.
-- Sensors are not object recognition: ultrasonic = distance estimate ahead, PIR = motion boolean. No coordinates, no object identity, no 3D reconstruction claims.
+- Sensors are not object recognition: ultrasonic = distance estimate ahead, PIR = motion boolean. No coordinates, no object identity, no 3D reconstruction claims. The obstacle marker sits at `-distance_cm * 0.1` on -Z purely as a distance illustration.
+- 3D code lives in `frontend/src/three/` and only consumes `DigitalTwinState`; `TwinScene.vue` is the sole bridge to Vue. `scene.ts` owns the RAF loop/renderer and must dispose everything (renderer, controls, geometries, materials) plus its ResizeObserver. Imports of Three.js extras use `three/addons/...`.
 - Contract changes must land on both backend schemas and frontend types in the same change.
 
 ## Conventions
