@@ -26,7 +26,7 @@ const directionLabel: Record<Direction, string> = {
 }
 
 const ultrasonic = computed(() => state.physical.sensors.ultrasonic)
-const pir = computed(() => state.physical.sensors.pir)
+const hallEffect = computed(() => state.physical.sensors.hall_effect)
 const lastUpdate = computed(() =>
   state.timestamp ? new Date(state.timestamp).toLocaleTimeString('id-ID') : '—',
 )
@@ -80,17 +80,9 @@ const lastUpdate = computed(() =>
       </article>
 
       <article class="card">
-        <h2>PIR</h2>
-        <p class="value">
-          {{
-            pir.motion_detected === null
-              ? '—'
-              : pir.motion_detected
-                ? 'Gerakan terdeteksi'
-                : 'Tidak ada gerakan'
-          }}
-        </p>
-        <p class="muted">Sensor gerak, bukan posisi objek.</p>
+        <h2>Hall effect</h2>
+        <p class="value">{{ hallEffect.rpm === null ? '—' : `${hallEffect.rpm} RPM` }}</p>
+        <p class="muted">Putaran roda dari magnet pada roda.</p>
       </article>
 
       <div class="panel-meta">
