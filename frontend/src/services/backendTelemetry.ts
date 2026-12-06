@@ -31,7 +31,6 @@ export function createBackendTwinSource() {
       const response = await fetch(ENDPOINT)
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
       Object.assign(state, (await response.json()) as DigitalTwinState)
-      state.connection.status = 'connected'
     } catch {
       state.connection.status = 'disconnected'
     } finally {
