@@ -8,9 +8,9 @@ Digital Twin for an ESP8266 mini car: Vue 3 + Three.js dashboard, FastAPI backen
 
 ## Current state (check before assuming)
 
-- This is Phase 2 frontend: a dashboard (`src/App.vue`) + 3D scene (`src/three/scene.ts`, rendered by `src/components/TwinScene.vue`), fed by mock simulation (`src/services/mockTelemetry.ts`) through the contract in `src/types/digitalTwin.ts`. Backend/`main.py` still just prints (FastAPI/MQTT deferred until the device exists).
-- Backend is not running, so every frontend value comes from the mock source. Do not treat it as device data.
-- No CI, no lint/format config, no test runner, no `uv.lock`, no `.venv`.
+- This is Phase 1 complete + Phase 2 frontend: a dashboard (`src/App.vue`) + 3D scene (`src/three/scene.ts`, rendered by `src/components/TwinScene.vue`) fed by the FastAPI backend through `src/services/backendTelemetry.ts` (HTTP polling `/api/state`) using the contract in `src/types/digitalTwin.ts`.
+- The backend serves generated mock data (`source: "simulation"`), not device data. MQTT, firmware, WebSocket, and stale/timeout handling are not implemented yet (Phases 4–5).
+- No CI, no lint/format config, no test runner.
 - Phases are sequential. Implement one phase and meet its acceptance criteria before moving on.
 
 ## Commands
@@ -20,23 +20,23 @@ Frontend (`frontend/`): `deno task dev`, `deno task build`, `deno task preview` 
 
 Dependencies are installed and locked by Deno: `node_modules` contains Deno symlinks and `npm install` crashes with `Cannot read properties of null (reading 'matches')`. Use `deno add npm:<pkg>` and `deno add -D npm:<pkg>`; that updates `package.json` and `deno.lock` together (the top-level dependency list stays in `package.json`, not `deno.json`).
 
-Backend (`backend/`): `uv sync` then `uv run python main.py`. Requires Python 3.14 (`pyproject.toml` + `.python-version`).
+Backend (`backend/`): `uv sync` then `uv run uvicorn app.main:app --reload --port 8000`. Entrypoint is `app.main:app`; run it from `backend/`. Requires Python 3.14 (`pyproject.toml` + `.python-version`). Add deps with `uv add` (updates `pyproject.toml` + `uv.lock`).
 
 Deno is the package manager and task runner; it is not the app runtime or build tool — Vite is.
 
 ## Toolchain gotchas
 
 - `tsconfig.app.json` sets `noUnusedLocals`, `noUnusedParameters`, `erasableSyntaxOnly`, `noFallthroughCasesInSwitch`. Dead code fails the build; no TS enums, parameter properties, or namespaces.
-- Vite is v8 with default config only (no proxy, no aliases, no env files yet). If the frontend needs the backend, add a proxy/`VITE_*` var deliberately rather than hardcoding localhost:8000.
-- Backend has zero dependencies so far; add them via `uv add` (updates `pyproject.toml` and lockfile together).
+- Vite proxies `/api` to `http://127.0.0.1:8000` (`vite.config.ts`); no CORS setup in FastAPI. There are no aliases or env files yet. If you call the backend from the browser, use `/api/...`, not an absolute URL.
+- Backend runs on Python 3.14 with FastAPI + uvicorn only. Polling is in `src/services/backendTelemetry.ts` and is expected to be replaced by WebSocket in Phase 5.
 
 ## Architecture rules that are easy to violate
 
-- Backend owns the Digital Twin State; frontend only renders what it receives. Never derive sensor state in the frontend. Until the backend exists, the contract lives in `frontend/src/types/digitalTwin.ts` and must be mirrored by backend schemas later.
+- Backend owns the Digital Twin State; frontend only renders what it receives. Never derive sensor state in the frontend. The contract lives in `frontend/src/types/digitalTwin.ts` and must be mirrored in `backend/app/schemas.py` in the same change.
 - Keep three states separate: physical (device-reported), virtual (visualization/simulation), connection (link health). Do not collapse them into one status variable. `DigitalTwinState` nests them as `physical`, `virtual`, `connection`; only `virtual` is derived by the frontend from physical data.
 - Connection status needs heartbeat/timeout; stale data must not be shown as current. Sensor values that are missing are not zero.
 - Simulation mode and physical mode must share the same state shape, and the active mode must be visible in the UI. Never mix them silently.
-- Sensors are not object recognition: ultrasonic = distance estimate ahead, PIR = motion boolean. No coordinates, no object identity, no 3D reconstruction claims. The obstacle marker sits at `-distance_cm * 0.1` on -Z purely as a distance illustration.
+- Sensors are not object recognition: ultrasonic = distance estimate ahead, hall effect = wheel RPM from a wheel magnet. No coordinates, no object identity, no 3D reconstruction claims. The obstacle marker sits at `-distance_cm * 0.1` on -Z purely as a distance illustration.
 - 3D code lives in `frontend/src/three/` and only consumes `DigitalTwinState`; `TwinScene.vue` is the sole bridge to Vue. `scene.ts` owns the RAF loop/renderer and must dispose everything (renderer, controls, geometries, materials) plus its ResizeObserver. Imports of Three.js extras use `three/addons/...`.
 - Contract changes must land on both backend schemas and frontend types in the same change.
 
