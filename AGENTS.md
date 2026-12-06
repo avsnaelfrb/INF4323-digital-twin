@@ -8,8 +8,8 @@ Digital Twin for an ESP8266 mini car: Vue 3 + Three.js dashboard, FastAPI backen
 
 ## Current state (check before assuming)
 
-- This is Phase 1 complete + Phase 2 frontend: a dashboard (`src/App.vue`) + 3D scene (`src/three/scene.ts`, rendered by `src/components/TwinScene.vue`) fed by the FastAPI backend through `src/services/backendTelemetry.ts` (HTTP polling `/api/state`) using the contract in `src/types/digitalTwin.ts`.
-- The backend serves generated mock data (`source: "simulation"`), not device data. MQTT, firmware, WebSocket, and stale/timeout handling are not implemented yet (Phases 4–5).
+- This is Phase 1 complete, Phase 2 frontend, and Phase 4 started: a dashboard (`src/App.vue`) + 3D scene (`src/three/scene.ts`, rendered by `src/components/TwinScene.vue`) fed by the FastAPI backend through `src/services/backendTelemetry.ts` (HTTP polling `/api/state`) using the contract in `src/types/digitalTwin.ts`.
+- Backend serves generated mock data (`source: "simulation"`) until the first valid message on MQTT topic `mini-car/telemetry`; it then switches to `source: "physical"` for the rest of the process. 5 s without telemetry marks the device `disconnected` and clears sensor values. Firmware is `firmware/mini_car/mini_car.ino` (HC-SR04 only; hall effect, motor control, and WebSocket not implemented).
 - No CI, no lint/format config, no test runner.
 - Phases are sequential. Implement one phase and meet its acceptance criteria before moving on.
 
@@ -20,7 +20,9 @@ Frontend (`frontend/`): `deno task dev`, `deno task build`, `deno task preview` 
 
 Dependencies are installed and locked by Deno: `node_modules` contains Deno symlinks and `npm install` crashes with `Cannot read properties of null (reading 'matches')`. Use `deno add npm:<pkg>` and `deno add -D npm:<pkg>`; that updates `package.json` and `deno.lock` together (the top-level dependency list stays in `package.json`, not `deno.json`).
 
-Backend (`backend/`): `uv sync` then `uv run uvicorn app.main:app --reload --port 8000`. Entrypoint is `app.main:app`; run it from `backend/`. Requires Python 3.14 (`pyproject.toml` + `.python-version`). Add deps with `uv add` (updates `pyproject.toml` + `uv.lock`).
+Backend (`backend/`): `uv sync` then `uv run uvicorn app.main:app --reload --port 8000`. Entrypoint is `app.main:app`; run it from `backend/`. Requires Python 3.14 (`pyproject.toml` + `.python-version`). Add deps with `uv add` (updates `pyproject.toml` + `uv.lock`). Needs an MQTT broker on `MQTT_HOST`/`MQTT_PORT` (default `127.0.0.1:1883`); backend retries if the broker is down.
+
+Firmware (`firmware/mini_car/`): copy `config.example.h` to `config.h` (gitignored) and fill WiFi + broker host. Then `arduino-cli compile --fqbn esp8266:esp8266:nodemcuv2 firmware/mini_car` and `arduino-cli upload -p /dev/ttyUSB0 --fqbn esp8266:esp8266:nodemcuv2 firmware/mini_car`. `PubSubClient` must be installed (`arduino-cli lib install PubSubClient`).
 
 Deno is the package manager and task runner; it is not the app runtime or build tool — Vite is.
 
@@ -28,7 +30,7 @@ Deno is the package manager and task runner; it is not the app runtime or build 
 
 - `tsconfig.app.json` sets `noUnusedLocals`, `noUnusedParameters`, `erasableSyntaxOnly`, `noFallthroughCasesInSwitch`. Dead code fails the build; no TS enums, parameter properties, or namespaces.
 - Vite proxies `/api` to `http://127.0.0.1:8000` (`vite.config.ts`); no CORS setup in FastAPI. There are no aliases or env files yet. If you call the backend from the browser, use `/api/...`, not an absolute URL.
-- Backend runs on Python 3.14 with FastAPI + uvicorn only. Polling is in `src/services/backendTelemetry.ts` and is expected to be replaced by WebSocket in Phase 5.
+- Backend runs on Python 3.14 with FastAPI + uvicorn + aiomqtt (`app/mqtt.py`). Polling is in `src/services/backendTelemetry.ts` and is expected to be replaced by WebSocket in Phase 5.
 
 ## Architecture rules that are easy to violate
 
