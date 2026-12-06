@@ -1,33 +1,122 @@
 import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import type { ConnectionStatus, DigitalTwinState } from '../../types/digitalTwin'
+
+const BODY = 0x2563eb
+const GLASS = 0x93c5fd
+const TRIM = 0x334155
+const TIRE = 0x1f2937
+const HUB = 0xcbd5e1
+
+const LED_COLORS: Record<ConnectionStatus, number> = {
+  connected: 0x22c55e,
+  reconnecting: 0xf59e0b,
+  disconnected: 0xef4444,
+}
 
 // Model sederhana; mobil menghadap -Z dan tidak berpindah di scene.
-export function createVehicle(): THREE.Group {
-  const vehicle = new THREE.Group()
+export function createVehicle() {
+  const group = new THREE.Group()
 
   const body = new THREE.Mesh(
-    new THREE.BoxGeometry(1.6, 0.4, 2.4),
-    new THREE.MeshStandardMaterial({ color: 0x2563eb }),
+    new RoundedBoxGeometry(1.6, 0.42, 2.4, 4, 0.08),
+    new THREE.MeshStandardMaterial({ color: BODY, metalness: 0.25, roughness: 0.4 }),
   )
   body.position.y = 0.45
-  vehicle.add(body)
+  group.add(body)
+
+  const bumperMaterial = new THREE.MeshStandardMaterial({ color: TRIM, roughness: 0.6 })
+  for (const z of [-1.24, 1.24]) {
+    const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 0.1), bumperMaterial)
+    bumper.position.set(0, 0.34, z)
+    group.add(bumper)
+  }
 
   const cabin = new THREE.Mesh(
-    new THREE.BoxGeometry(1.2, 0.4, 1.1),
-    new THREE.MeshStandardMaterial({ color: 0x93c5fd }),
+    new RoundedBoxGeometry(1.15, 0.42, 1.05, 4, 0.08),
+    new THREE.MeshStandardMaterial({
+      color: GLASS,
+      metalness: 0.4,
+      roughness: 0.15,
+      transparent: true,
+      opacity: 0.55,
+    }),
   )
-  cabin.position.set(0, 0.85, 0.25)
-  vehicle.add(cabin)
+  cabin.position.set(0, 0.82, 0.2)
+  group.add(cabin)
 
-  const wheelGeometry = new THREE.CylinderGeometry(0.25, 0.25, 0.16, 16)
-  const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x1f2430 })
-  for (const x of [-0.85, 0.85]) {
+  const roof = new THREE.Mesh(
+    new RoundedBoxGeometry(1.05, 0.06, 0.95, 3, 0.03),
+    new THREE.MeshStandardMaterial({ color: BODY, metalness: 0.25, roughness: 0.4 }),
+  )
+  roof.position.set(0, 1.04, 0.2)
+  group.add(roof)
+
+  const tireGeometry = new THREE.CylinderGeometry(0.26, 0.26, 0.16, 24)
+  const hubGeometry = new THREE.CylinderGeometry(0.1, 0.1, 0.17, 16)
+  const tireMaterial = new THREE.MeshStandardMaterial({ color: TIRE, roughness: 0.85 })
+  const hubMaterial = new THREE.MeshStandardMaterial({ color: HUB, metalness: 0.6, roughness: 0.3 })
+  for (const x of [-0.88, 0.88]) {
     for (const z of [-0.75, 0.75]) {
-      const wheel = new THREE.Mesh(wheelGeometry, wheelMaterial)
-      wheel.rotation.z = Math.PI / 2
-      wheel.position.set(x, 0.25, z)
-      vehicle.add(wheel)
+      const tire = new THREE.Mesh(tireGeometry, tireMaterial)
+      tire.rotation.z = Math.PI / 2
+      tire.position.set(x, 0.26, z)
+      group.add(tire)
+
+      const hub = new THREE.Mesh(hubGeometry, hubMaterial)
+      hub.rotation.z = Math.PI / 2
+      hub.position.set(x, 0.26, z)
+      group.add(hub)
     }
   }
 
-  return vehicle
+  const headlightMaterial = new THREE.MeshStandardMaterial({
+    color: 0xfff7cc,
+    emissive: 0xfff7cc,
+    emissiveIntensity: 1.2,
+  })
+  const taillightMaterial = new THREE.MeshStandardMaterial({
+    color: 0xef4444,
+    emissive: 0xef4444,
+    emissiveIntensity: 0.8,
+  })
+  for (const x of [-0.52, 0.52]) {
+    const headlight = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 0.06), headlightMaterial)
+    headlight.position.set(x, 0.52, -1.22)
+    group.add(headlight)
+
+    const taillight = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.09, 0.06), taillightMaterial)
+    taillight.position.set(x, 0.52, 1.22)
+    group.add(taillight)
+  }
+
+  // Dua "mata" ini posisi sensor ultrasonik di bumper depan.
+  const sensorMaterial = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4 })
+  for (const x of [-0.2, 0.2]) {
+    const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.06, 16), sensorMaterial)
+    eye.rotation.x = Math.PI / 2
+    eye.position.set(x, 0.44, -1.28)
+    group.add(eye)
+  }
+
+  const ledMaterial = new THREE.MeshStandardMaterial({
+    color: LED_COLORS.connected,
+    emissive: LED_COLORS.connected,
+    emissiveIntensity: 1.4,
+  })
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), ledMaterial)
+  led.position.set(0, 1.12, 0.2)
+  group.add(led)
+
+  group.traverse((object) => {
+    if (object instanceof THREE.Mesh) object.castShadow = true
+  })
+
+  function update(state: DigitalTwinState) {
+    const color = LED_COLORS[state.connection.status]
+    ledMaterial.color.setHex(color)
+    ledMaterial.emissive.setHex(color)
+  }
+
+  return { group, update }
 }
