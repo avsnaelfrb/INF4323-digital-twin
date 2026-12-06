@@ -21,15 +21,14 @@ export interface PhysicalState {
       detected: boolean | null
       distance_cm: number | null
     }
-    pir: {
-      motion_detected: boolean | null
+    hall_effect: {
+      rpm: number | null
     }
   }
 }
 
 export interface VirtualState {
   obstacle_visible: boolean
-  motion_indicator_visible: boolean
 }
 
 export interface DigitalTwinState {
