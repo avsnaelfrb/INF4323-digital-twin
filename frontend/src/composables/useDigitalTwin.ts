@@ -1,7 +1,7 @@
 import { onBeforeUnmount, onMounted } from 'vue'
-import { createMockTwinSource } from '../services/mockTelemetry'
+import { createBackendTwinSource } from '../services/backendTelemetry'
 
-const source = createMockTwinSource()
+const source = createBackendTwinSource()
 let consumers = 0
 
 export function useDigitalTwin() {
