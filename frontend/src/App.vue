@@ -27,6 +27,9 @@ const directionLabel: Record<Direction, string> = {
 
 const ultrasonic = computed(() => state.physical.sensors.ultrasonic)
 const hallEffect = computed(() => state.physical.sensors.hall_effect)
+const distanceLabel = computed(() =>
+  ultrasonic.value.distance_cm === null ? '—' : `${ultrasonic.value.distance_cm} cm`,
+)
 const lastUpdate = computed(() =>
   state.timestamp ? new Date(state.timestamp).toLocaleTimeString('id-ID') : '—',
 )
@@ -90,5 +93,11 @@ const lastUpdate = computed(() =>
         <span>Terakhir diperbarui: {{ lastUpdate }}</span>
       </div>
     </aside>
+
+    <div class="scene-readout" aria-hidden="true">
+      <span class="readout-label">Ultrasonik</span>
+      <strong class="readout-value">{{ distanceLabel }}</strong>
+      <span class="readout-note">Ilustrasi jarak, bukan posisi objek</span>
+    </div>
   </main>
 </template>
