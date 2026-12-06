@@ -1,22 +1,31 @@
-"""Entrypoint backend Phase 1. Jalankan dari backend/: uv run uvicorn app.main:app --reload --port 8000."""
+"""Entrypoint backend. Jalankan dari backend/: uv run uvicorn app.main:app --reload --port 8000."""
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from .mqtt import MqttIngest
 from .schemas import DigitalTwinState
 from .state import StateStore
 
 store = StateStore()
+ingest = MqttIngest(store)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     store.start()
+    mqtt_task = asyncio.create_task(ingest.run())
     try:
         yield
     finally:
+        mqtt_task.cancel()
+        try:
+            await mqtt_task
+        except asyncio.CancelledError:
+            pass
         await store.stop()
 
 
