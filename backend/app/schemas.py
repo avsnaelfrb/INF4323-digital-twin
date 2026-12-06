@@ -5,7 +5,7 @@ Pasangan frontend: frontend/src/types/digitalTwin.ts — ubah keduanya bersamaan
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 SourceMode = Literal["simulation", "physical"]
 ConnectionStatus = Literal["connected", "disconnected", "reconnecting"]
@@ -55,3 +55,10 @@ class DigitalTwinState(BaseModel):
     connection: ConnectionState
     physical: PhysicalState
     virtual: VirtualState
+
+
+class TelemetryPayload(BaseModel):
+    """Payload dari ESP8266 (mini-car/telemetry). Nilai di luar jangkauan dikirim null."""
+
+    device_id: str
+    distance_cm: int | None = Field(default=None, ge=2, le=400)
