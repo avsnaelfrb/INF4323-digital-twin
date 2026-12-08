@@ -2,7 +2,8 @@ import * as THREE from 'three'
 import type { DigitalTwinState } from '../../types/digitalTwin'
 
 const CM_TO_UNIT = 0.1
-const CAR_FRONT_Z = -1.22
+// Ultrasonik mengukur dari mulut sensor di bumper depan, bukan dari origin mobil.
+const SENSOR_Z = -1.28
 const ALERT = 0xef4444
 
 export function createSensorIndicators() {
@@ -92,7 +93,7 @@ export function createSensorIndicators() {
     group.visible = visible
     if (!visible || distance === null) return
 
-    const z = -distance * CM_TO_UNIT
+    const z = SENSOR_Z - distance * CM_TO_UNIT
     ring.position.z = z
     panel.position.z = z
     label.position.z = z
@@ -101,9 +102,9 @@ export function createSensorIndicators() {
     ring.scale.setScalar(1 + 0.06 * pulse)
     ringMaterial.opacity = 0.6 + 0.15 * pulse
 
-    const length = Math.max(CAR_FRONT_Z - z, 0.1)
+    const length = Math.max(SENSOR_Z - z, 0.1)
     line.scale.set(0.05, length, 1)
-    line.position.z = (CAR_FRONT_Z + z) / 2
+    line.position.z = (SENSOR_Z + z) / 2
 
     if (distance !== drawnDistance) {
       drawLabel(context, distance)
