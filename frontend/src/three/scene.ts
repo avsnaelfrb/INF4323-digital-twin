@@ -80,7 +80,9 @@ export function init(canvas: HTMLCanvasElement) {
 
   const vehicle = createVehicle()
   const indicators = createSensorIndicators()
-  scene.add(vehicle.group, indicators.group)
+  scene.add(vehicle.group)
+  // Indikator jarak dihitung dari bumper depan, jadi ikut bergerak bersama mobil.
+  vehicle.group.add(indicators.group)
 
   let currentState: DigitalTwinState | null = null
 
@@ -100,9 +102,23 @@ export function init(canvas: HTMLCanvasElement) {
   resize()
 
   const clock = new THREE.Clock()
+  const focus = new THREE.Vector3(0, 0.45, 0)
 
   let frame = requestAnimationFrame(function render() {
-    const elapsed = clock.getElapsedTime()
+    const dt = Math.min(clock.getDelta(), 0.05)
+    const elapsed = clock.elapsedTime
+    vehicle.advance(dt)
+
+    // Kamera ikut mobil: target dan kamera digeser dengan delta sama supaya sudut orbit tetap.
+    const follow = Math.min(1, dt * 2.5)
+    const shiftX = (vehicle.group.position.x - focus.x) * follow
+    const shiftZ = (vehicle.group.position.z - focus.z) * follow
+    focus.x += shiftX
+    focus.z += shiftZ
+    camera.position.x += shiftX
+    camera.position.z += shiftZ
+    controls.target.copy(focus)
+
     controls.update()
     if (currentState) indicators.update(currentState, elapsed)
     renderer.render(scene, camera)
