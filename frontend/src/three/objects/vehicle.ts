@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import type { ConnectionStatus, DigitalTwinState } from '../../types/digitalTwin'
+import type { ConnectionStatus, DigitalTwinState, Direction } from '../../types/digitalTwin'
 
 const BODY = 0x2563eb
 const GLASS = 0x93c5fd
@@ -8,13 +8,19 @@ const TRIM = 0x334155
 const TIRE = 0x1f2937
 const HUB = 0xcbd5e1
 
+const FORWARD_SPEED = 1.2 // unit per detik
+const REVERSE_SPEED = 0.8
+const TURN_RATE = 1.6 // radian per detik, berputar di tempat seperti firmware
+const ARENA_RADIUS = 5.6
+
 const LED_COLORS: Record<ConnectionStatus, number> = {
   connected: 0x22c55e,
   reconnecting: 0xf59e0b,
   disconnected: 0xef4444,
 }
 
-// Model sederhana; mobil menghadap -Z dan tidak berpindah di scene.
+// Model sederhana; mobil menghadap -Z. Posisi di scene murni animasi visual,
+// bukan odometri: firmware tidak melaporkan posisi.
 export function createVehicle() {
   const group = new THREE.Group()
 
@@ -112,11 +118,43 @@ export function createVehicle() {
     if (object instanceof THREE.Mesh) object.castShadow = true
   })
 
+  let direction: Direction = 'stop'
+  // Nilai dihaluskan supaya perpindahan terlihat seperti motor, bukan teleport.
+  let speed = 0
+  let turn = 0
+  let heading = 0
+  let poseX = 0
+  let poseZ = 0
+
+  function advance(dt: number) {
+    const targetSpeed =
+      direction === 'forward' ? FORWARD_SPEED : direction === 'backward' ? -REVERSE_SPEED : 0
+    const targetTurn = direction === 'left' ? TURN_RATE : direction === 'right' ? -TURN_RATE : 0
+    const blend = Math.min(1, dt * 8)
+
+    speed += (targetSpeed - speed) * blend
+    turn += (targetTurn - turn) * blend
+
+    heading += turn * dt
+    poseX -= Math.sin(heading) * speed * dt
+    poseZ -= Math.cos(heading) * speed * dt
+
+    const radius = Math.hypot(poseX, poseZ)
+    if (radius > ARENA_RADIUS) {
+      poseX *= ARENA_RADIUS / radius
+      poseZ *= ARENA_RADIUS / radius
+    }
+
+    group.position.set(poseX, 0, poseZ)
+    group.rotation.y = heading
+  }
+
   function update(state: DigitalTwinState) {
     const color = LED_COLORS[state.connection.status]
     ledMaterial.color.setHex(color)
     ledMaterial.emissive.setHex(color)
+    direction = state.physical.vehicle.direction
   }
 
-  return { group, update }
+  return { group, update, advance }
 }
