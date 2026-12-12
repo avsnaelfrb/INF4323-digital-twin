@@ -31,6 +31,11 @@ class StateStore:
         self._distance = 120
         self._step = -12
         self._tick = 0
+        self._rpm: float | None = None
+        self._rpm_left: float | None = None
+        self._rpm_right: float | None = None
+        self._status = "idle"
+        self._direction = "stop"
         self._last_seen: datetime | None = None
         self._task: asyncio.Task[None] | None = None
         self._state = self._build_simulation()
@@ -58,7 +63,9 @@ class StateStore:
                         detected=detected,
                         distance_cm=round(self._distance),
                     ),
-                    hall_effect=HallEffectState(rpm=rpm),
+                    hall_effect=HallEffectState(
+                        rpm=rpm, rpm_left=rpm, rpm_right=rpm
+                    ),
                 ),
             ),
             virtual=VirtualState(obstacle_visible=detected),
@@ -81,15 +88,20 @@ class StateStore:
                 last_seen=self._last_seen.isoformat() if self._last_seen else None,
             ),
             physical=PhysicalState(
-                # Belum ada kontrol motor, jadi kendaraan fisik selalu idle/stop.
-                vehicle=VehicleState(status="idle", direction="stop"),
+                vehicle=VehicleState(
+                    status="idle" if stale else self._status,
+                    direction="stop" if stale else self._direction,
+                ),
                 sensors=SensorsState(
                     ultrasonic=UltrasonicState(
                         detected=detected,
                         distance_cm=None if distance is None else round(distance),
                     ),
-                    # Sensor hall effect belum terpasang.
-                    hall_effect=HallEffectState(rpm=None),
+                    hall_effect=HallEffectState(
+                        rpm=None if stale else self._rpm,
+                        rpm_left=None if stale else self._rpm_left,
+                        rpm_right=None if stale else self._rpm_right,
+                    ),
                 ),
             ),
             virtual=VirtualState(obstacle_visible=bool(detected)),
@@ -98,6 +110,11 @@ class StateStore:
     def apply_telemetry(self, payload: TelemetryPayload) -> None:
         self._source = "physical"
         self._distance = payload.distance_cm
+        self._rpm = payload.rpm
+        self._rpm_left = payload.rpm_left
+        self._rpm_right = payload.rpm_right
+        self._status = payload.status
+        self._direction = payload.direction
         self._last_seen = _now()
         self._state = self._build_physical()
 
