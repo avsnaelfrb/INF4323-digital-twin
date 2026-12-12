@@ -38,14 +38,18 @@ const lastUpdate = computed(() =>
   state.timestamp ? new Date(state.timestamp).toLocaleTimeString('id-ID') : '—',
 )
 
-const driveButtons: Array<{ direction: Direction; label: string }> = [
-  { direction: 'forward', label: 'Maju' },
-  { direction: 'backward', label: 'Mundur' },
-  { direction: 'left', label: 'Kiri' },
-  { direction: 'right', label: 'Kanan' },
-  { direction: 'stop', label: 'Stop' },
+const driveButtons: Array<{ direction: Direction; label: string; area: string }> = [
+  { direction: 'forward', label: 'Maju', area: 'up' },
+  { direction: 'left', label: 'Kiri', area: 'left' },
+  { direction: 'stop', label: 'Stop', area: 'stop' },
+  { direction: 'right', label: 'Kanan', area: 'right' },
+  { direction: 'backward', label: 'Mundur', area: 'down' },
 ]
 const commandError = ref('')
+// Kontrol hanya bermakna kalau ada perangkat fisik yang terhubung.
+const canDrive = computed(
+  () => state.source === 'physical' && state.connection.status === 'connected',
+)
 
 async function drive(direction: Direction) {
   commandError.value = ''
@@ -119,18 +123,21 @@ async function drive(direction: Direction) {
 
       <article class="card">
         <h2>Kontrol</h2>
-        <div class="drive-grid">
+        <div class="drive-pad">
           <button
             v-for="item in driveButtons"
             :key="item.direction"
             type="button"
             class="drive-button"
+            :class="[`pad-${item.area}`, { active: state.physical.vehicle.direction === item.direction }]"
+            :disabled="!canDrive"
             @click="drive(item.direction)"
           >
             {{ item.label }}
           </button>
         </div>
         <p v-if="commandError" class="muted drive-error">{{ commandError }}</p>
+        <p v-else-if="!canDrive" class="muted">Kontrol aktif setelah data perangkat masuk.</p>
         <p v-else class="muted">Motor berhenti otomatis setelah 8 detik tanpa perintah baru.</p>
       </article>
 
