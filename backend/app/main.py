@@ -4,10 +4,11 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+import aiomqtt
+from fastapi import FastAPI, HTTPException
 
-from .mqtt import MqttIngest
-from .schemas import DigitalTwinState
+from .mqtt import MqttIngest, publish_command
+from .schemas import CommandPayload, DigitalTwinState
 from .state import StateStore
 
 store = StateStore()
@@ -40,3 +41,12 @@ def health() -> dict[str, str]:
 @app.get("/api/state", response_model=DigitalTwinState)
 def get_state() -> DigitalTwinState:
     return store.state
+
+
+@app.post("/api/command")
+async def send_command(command: CommandPayload) -> dict[str, str]:
+    try:
+        await publish_command(command.direction)
+    except aiomqtt.MqttError as exc:
+        raise HTTPException(status_code=503, detail="Broker MQTT tidak tersedia") from exc
+    return {"direction": command.direction}
