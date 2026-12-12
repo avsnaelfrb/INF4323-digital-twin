@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import TwinScene from './components/TwinScene.vue'
 import { useDigitalTwin } from './composables/useDigitalTwin'
+import { sendCommand } from './services/backendCommand'
 import type { ConnectionStatus, Direction, VehicleStatus } from './types/digitalTwin'
 
 const { state } = useDigitalTwin()
@@ -30,9 +31,30 @@ const hallEffect = computed(() => state.physical.sensors.hall_effect)
 const distanceLabel = computed(() =>
   ultrasonic.value.distance_cm === null ? '—' : `${ultrasonic.value.distance_cm} cm`,
 )
+function rpmLabel(rpm: number | null) {
+  return rpm === null ? '—' : `${rpm} RPM`
+}
 const lastUpdate = computed(() =>
   state.timestamp ? new Date(state.timestamp).toLocaleTimeString('id-ID') : '—',
 )
+
+const driveButtons: Array<{ direction: Direction; label: string }> = [
+  { direction: 'forward', label: 'Maju' },
+  { direction: 'backward', label: 'Mundur' },
+  { direction: 'left', label: 'Kiri' },
+  { direction: 'right', label: 'Kanan' },
+  { direction: 'stop', label: 'Stop' },
+]
+const commandError = ref('')
+
+async function drive(direction: Direction) {
+  commandError.value = ''
+  try {
+    await sendCommand(direction)
+  } catch {
+    commandError.value = 'Perintah gagal dikirim. Cek backend dan broker MQTT.'
+  }
+}
 </script>
 
 <template>
@@ -84,8 +106,32 @@ const lastUpdate = computed(() =>
 
       <article class="card">
         <h2>Hall effect</h2>
-        <p class="value">{{ hallEffect.rpm === null ? '—' : `${hallEffect.rpm} RPM` }}</p>
-        <p class="muted">Putaran roda dari magnet pada roda.</p>
+        <div class="rpm-row">
+          <span>Roda kiri</span>
+          <strong>{{ rpmLabel(hallEffect.rpm_left) }}</strong>
+        </div>
+        <div class="rpm-row">
+          <span>Roda kanan</span>
+          <strong>{{ rpmLabel(hallEffect.rpm_right) }}</strong>
+        </div>
+        <p class="muted">Rata-rata: {{ rpmLabel(hallEffect.rpm) }} · dari magnet di roda</p>
+      </article>
+
+      <article class="card">
+        <h2>Kontrol</h2>
+        <div class="drive-grid">
+          <button
+            v-for="item in driveButtons"
+            :key="item.direction"
+            type="button"
+            class="drive-button"
+            @click="drive(item.direction)"
+          >
+            {{ item.label }}
+          </button>
+        </div>
+        <p v-if="commandError" class="muted drive-error">{{ commandError }}</p>
+        <p v-else class="muted">Motor berhenti otomatis setelah 8 detik tanpa perintah baru.</p>
       </article>
 
       <div class="panel-meta">
