@@ -101,41 +101,45 @@ const char* driveStatus(Drive value) {
   return value == STOP ? "idle" : "moving";
 }
 
+// Polaritas per roda: balik ke true kalau roda itu berputar ke arah sebaliknya.
+constexpr bool LEFT_INVERTED = false;
+constexpr bool RIGHT_INVERTED = false;
+
+// dir: +1 maju, -1 mundur, 0 diam.
+void setWheel(uint8_t in1, uint8_t in2, uint8_t pwmPin, bool inverted, int dir) {
+  if (inverted) dir = -dir;
+  digitalWrite(in1, dir > 0 ? HIGH : LOW);
+  digitalWrite(in2, dir < 0 ? HIGH : LOW);
+  analogWrite(pwmPin, dir == 0 ? 0 : MOTOR_SPEED);
+}
+
 void applyDrive(Drive value) {
-  int ain1 = LOW, ain2 = LOW, bin1 = LOW, bin2 = LOW;
-  int pwm = 0;
+  int left = 0;
+  int right = 0;
 
   switch (value) {
     case FORWARD:
-      ain1 = HIGH;
-      bin1 = HIGH;
-      pwm = MOTOR_SPEED;
+      left = 1;
+      right = 1;
       break;
     case BACKWARD:
-      ain2 = HIGH;
-      bin2 = HIGH;
-      pwm = MOTOR_SPEED;
+      left = -1;
+      right = -1;
       break;
     case LEFT:  // kiri mundur, kanan maju
-      ain2 = HIGH;
-      bin1 = HIGH;
-      pwm = MOTOR_SPEED;
+      left = -1;
+      right = 1;
       break;
     case RIGHT:  // kiri maju, kanan mundur
-      ain1 = HIGH;
-      bin2 = HIGH;
-      pwm = MOTOR_SPEED;
+      left = 1;
+      right = -1;
       break;
     case STOP:
       break;
   }
 
-  digitalWrite(AIN1_PIN, ain1);
-  digitalWrite(AIN2_PIN, ain2);
-  digitalWrite(BIN1_PIN, bin1);
-  digitalWrite(BIN2_PIN, bin2);
-  analogWrite(PWMA_PIN, pwm);
-  analogWrite(PWMB_PIN, pwm);
+  setWheel(BIN1_PIN, BIN2_PIN, PWMB_PIN, LEFT_INVERTED, left);
+  setWheel(AIN1_PIN, AIN2_PIN, PWMA_PIN, RIGHT_INVERTED, right);
 }
 
 void handleCommand(char* topic, byte* payload, unsigned int length) {
