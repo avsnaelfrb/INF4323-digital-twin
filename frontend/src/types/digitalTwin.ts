@@ -23,6 +23,8 @@ export interface PhysicalState {
     }
     hall_effect: {
       rpm: number | null
+      rpm_left: number | null
+      rpm_right: number | null
     }
   }
 }
