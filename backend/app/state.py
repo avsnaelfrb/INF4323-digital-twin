@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from .schemas import (
     ConnectionState,
     DigitalTwinState,
+    Direction,
     HallEffectState,
     PhysicalState,
     SensorsState,
@@ -19,6 +20,22 @@ DEVICE_ID = "mini-car-01"
 TICK_SECONDS = 1.0
 DETECT_THRESHOLD_CM = 40
 STALE_AFTER_SECONDS = 5.0
+# Pola arah mode simulasi, 3 detik per langkah, supaya animasi kiri/kanan ikut terlihat.
+SIM_DIRECTIONS: tuple[Direction, ...] = (
+    "forward",
+    "forward",
+    "left",
+    "forward",
+    "right",
+    "backward",
+    "stop",
+)
+SIM_STEPS_PER_DIRECTION = 3
+# Jarak simulasi mengikuti arah: maju mendekat, mundur menjauh (dunia dianggap diam).
+SIM_APPROACH_CM = 12
+SIM_MIN_CM = 15
+SIM_MAX_CM = 150
+SIM_CLEAR_CM = 70  # histeresis: setelah mentok, mundur sampai sejauh ini
 
 
 def _now() -> datetime:
@@ -29,8 +46,9 @@ class StateStore:
     def __init__(self) -> None:
         self._source = "simulation"
         self._distance = 120
-        self._step = -12
         self._tick = 0
+        self._blocked = False
+        self._sim_direction: Direction = "stop"
         self._rpm: float | None = None
         self._rpm_left: float | None = None
         self._rpm_right: float | None = None
@@ -48,6 +66,7 @@ class StateStore:
         now = _now().isoformat()
         detected = self._distance < DETECT_THRESHOLD_CM
         rpm = 0.0 if detected else float(40 + (self._tick % 5) * 10)
+        direction = self._sim_direction
         return DigitalTwinState(
             device_id=DEVICE_ID,
             timestamp=now,
@@ -55,8 +74,8 @@ class StateStore:
             connection=ConnectionState(status="connected", last_seen=now),
             physical=PhysicalState(
                 vehicle=VehicleState(
-                    status="stopped" if detected else "moving",
-                    direction="stop" if detected else "forward",
+                    status="moving" if direction != "stop" else ("stopped" if detected else "idle"),
+                    direction=direction,
                 ),
                 sensors=SensorsState(
                     ultrasonic=UltrasonicState(
@@ -123,9 +142,21 @@ class StateStore:
             self._state = self._build_physical()
             return
         self._tick += 1
-        self._distance += self._step
-        if self._distance <= 15 or self._distance >= 150:
-            self._step = -self._step
+        # Dunia dianggap diam: maju mendekatkan objek, mundur menjauhkannya.
+        if self._distance < DETECT_THRESHOLD_CM:
+            self._blocked = True
+        elif self._distance > SIM_CLEAR_CM:
+            self._blocked = False
+        index = self._tick // SIM_STEPS_PER_DIRECTION % len(SIM_DIRECTIONS)
+        direction: Direction = SIM_DIRECTIONS[index]
+        if self._blocked and direction == "forward":
+            direction = "backward"  # ada objek di depan: mundur dulu, jangan menabrak
+        if direction == "forward":
+            self._distance -= SIM_APPROACH_CM
+        elif direction == "backward":
+            self._distance += SIM_APPROACH_CM
+        self._distance = max(SIM_MIN_CM, min(SIM_MAX_CM, self._distance))
+        self._sim_direction = direction
         self._state = self._build_simulation()
 
     async def _run(self) -> None:
