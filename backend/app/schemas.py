@@ -32,6 +32,8 @@ class UltrasonicState(BaseModel):
 class HallEffectState(BaseModel):
     # None = data belum tersedia, jangan dianggap 0.
     rpm: float | None
+    rpm_left: float | None
+    rpm_right: float | None
 
 
 class SensorsState(BaseModel):
@@ -62,3 +64,15 @@ class TelemetryPayload(BaseModel):
 
     device_id: str
     distance_cm: int | None = Field(default=None, ge=2, le=400)
+    # Field tambahan dari firmware; payload lama tanpa field ini tetap valid.
+    rpm: float | None = Field(default=None, ge=0)
+    rpm_left: float | None = Field(default=None, ge=0)
+    rpm_right: float | None = Field(default=None, ge=0)
+    status: VehicleStatus = "idle"
+    direction: Direction = "stop"
+
+
+class CommandPayload(BaseModel):
+    """Perintah arah dari dashboard (mini-car/command)."""
+
+    direction: Direction
