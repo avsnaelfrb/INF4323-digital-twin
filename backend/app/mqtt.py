@@ -15,7 +15,14 @@ logger = logging.getLogger("uvicorn.error")
 MQTT_HOST = os.getenv("MQTT_HOST", "127.0.0.1")
 MQTT_PORT = int(os.getenv("MQTT_PORT", "1883"))
 TELEMETRY_TOPIC = "mini-car/telemetry"
+COMMAND_TOPIC = "mini-car/command"
 RECONNECT_SECONDS = 2.0
+
+
+async def publish_command(direction: str) -> None:
+    """Kirim perintah arah ke perangkat. Koneksi dibuat per perintah (frekuensi rendah)."""
+    async with aiomqtt.Client(hostname=MQTT_HOST, port=MQTT_PORT) as client:
+        await client.publish(COMMAND_TOPIC, payload=direction, qos=1)
 
 
 class MqttIngest:
