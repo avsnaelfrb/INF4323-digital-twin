@@ -117,6 +117,43 @@ p {
   color: var(--accent);
 }
 
+.rpm-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  font-size: 14px;
+}
+
+.drive-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.drive-button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.drive-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.drive-error {
+  color: #b91c1c;
+}
+
 .conn-connected {
   color: var(--ok);
 }
