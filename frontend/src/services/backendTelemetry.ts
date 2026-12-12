@@ -15,7 +15,7 @@ export function createBackendTwinSource() {
       vehicle: { status: 'idle', direction: 'stop' },
       sensors: {
         ultrasonic: { detected: null, distance_cm: null },
-        hall_effect: { rpm: null },
+        hall_effect: { rpm: null, rpm_left: null, rpm_right: null },
       },
     },
     virtual: { obstacle_visible: false },
