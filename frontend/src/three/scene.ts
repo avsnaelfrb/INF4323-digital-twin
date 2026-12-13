@@ -5,8 +5,9 @@ import { createVehicle } from './objects/vehicle'
 import { createSensorIndicators } from './visualization/sensorIndicators'
 
 const BACKGROUND = 0xeaf0f7
-const FLOOR = 0xe2e8f0
-const ACCENT = 0x2563eb
+const ARENA_SURFACE = 0x3f4650
+const ARENA_BOUNDARY = 0x262b33
+const ARENA_MARKING = 0xcbd5e1
 
 export function init(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
@@ -50,33 +51,55 @@ export function init(canvas: HTMLCanvasElement) {
 
   const platform = new THREE.Mesh(
     new THREE.CircleGeometry(7, 96),
-    new THREE.MeshStandardMaterial({ color: FLOOR, roughness: 0.95, metalness: 0 }),
+    new THREE.MeshStandardMaterial({ color: ARENA_SURFACE, roughness: 0.95, metalness: 0 }),
   )
   platform.rotation.x = -Math.PI / 2
   platform.receiveShadow = true
   scene.add(platform)
 
-  const grid = new THREE.PolarGridHelper(6.8, 8, 6, 64, 0x94a3b8, 0xcbd5e1)
-  grid.position.y = 0.01
-  const gridMaterials = Array.isArray(grid.material) ? grid.material : [grid.material]
-  gridMaterials.forEach((material) => {
-    material.transparent = true
-    material.opacity = 0.35
-  })
-  scene.add(grid)
-
-  const edge = new THREE.Mesh(
-    new THREE.RingGeometry(6.85, 7, 96),
-    new THREE.MeshBasicMaterial({
-      color: ACCENT,
-      transparent: true,
-      opacity: 0.28,
-      side: THREE.DoubleSide,
-    }),
+  const boundary = new THREE.Mesh(
+    new THREE.RingGeometry(6.55, 7, 96),
+    new THREE.MeshStandardMaterial({ color: ARENA_BOUNDARY, roughness: 0.6, metalness: 0.15 }),
   )
-  edge.rotation.x = -Math.PI / 2
-  edge.position.y = 0.02
-  scene.add(edge)
+  boundary.rotation.x = -Math.PI / 2
+  boundary.position.y = 0.006
+  boundary.receiveShadow = true
+  scene.add(boundary)
+
+  // Penanda melingkar sebagai acuan jarak.
+  const markingMaterial = new THREE.MeshBasicMaterial({
+    color: ARENA_MARKING,
+    transparent: true,
+    opacity: 0.5,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  })
+  for (const radius of [1.75, 3.5, 5.25]) {
+    const circle = new THREE.Mesh(
+      new THREE.RingGeometry(radius - 0.015, radius + 0.015, 96),
+      markingMaterial,
+    )
+    circle.rotation.x = -Math.PI / 2
+    circle.position.y = 0.012
+    scene.add(circle)
+  }
+
+  // Penanda radial pendek dari pusat menuju tepi.
+  const radialPositions: number[] = []
+  for (let index = 0; index < 12; index += 1) {
+    const angle = (index / 12) * Math.PI * 2
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    radialPositions.push(cos * 4.6, 0, sin * 4.6, cos * 6.45, 0, sin * 6.45)
+  }
+  const radialGeometry = new THREE.BufferGeometry()
+  radialGeometry.setAttribute('position', new THREE.Float32BufferAttribute(radialPositions, 3))
+  const radials = new THREE.LineSegments(
+    radialGeometry,
+    new THREE.LineBasicMaterial({ color: ARENA_MARKING, transparent: true, opacity: 0.45 }),
+  )
+  radials.position.y = 0.012
+  scene.add(radials)
 
   const vehicle = createVehicle()
   const indicators = createSensorIndicators()
