@@ -20,14 +20,18 @@ export function init(canvas: HTMLCanvasElement) {
 
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(BACKGROUND)
-  scene.fog = new THREE.Fog(BACKGROUND, 13, 28)
+  scene.fog = new THREE.Fog(BACKGROUND, 18, 34)
 
-  const camera = new THREE.PerspectiveCamera(44, 1, 0.1, 100)
-  camera.position.set(3.4, 2.8, -4.8)
+  const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 100)
+  // Rover menghadap -Z, jadi kamera duduk di +Z: belakang dan sedikit di atas.
+  camera.position.set(1, 2.8, 5.4)
 
   const controls = new OrbitControls(camera, canvas)
   controls.target.set(0, 0.45, 0)
   controls.enableDamping = true
+  // Zoom dan pan dikunci supaya jarak kamera ke rover tidak berubah.
+  controls.enableZoom = false
+  controls.enablePan = false
   controls.maxPolarAngle = Math.PI / 2.05
   controls.update()
 
@@ -37,10 +41,10 @@ export function init(canvas: HTMLCanvasElement) {
   key.position.set(4, 8, -4)
   key.castShadow = true
   key.shadow.mapSize.set(1024, 1024)
-  key.shadow.camera.left = -7
-  key.shadow.camera.right = 7
-  key.shadow.camera.top = 7
-  key.shadow.camera.bottom = -7
+  key.shadow.camera.left = -10
+  key.shadow.camera.right = 10
+  key.shadow.camera.top = 10
+  key.shadow.camera.bottom = -10
   key.shadow.camera.near = 0.5
   key.shadow.camera.far = 30
   scene.add(key)
@@ -50,7 +54,7 @@ export function init(canvas: HTMLCanvasElement) {
   scene.add(rim)
 
   const platform = new THREE.Mesh(
-    new THREE.CircleGeometry(7, 96),
+    new THREE.CircleGeometry(10, 96),
     new THREE.MeshStandardMaterial({ color: ARENA_SURFACE, roughness: 0.95, metalness: 0 }),
   )
   platform.rotation.x = -Math.PI / 2
@@ -58,7 +62,7 @@ export function init(canvas: HTMLCanvasElement) {
   scene.add(platform)
 
   const boundary = new THREE.Mesh(
-    new THREE.RingGeometry(6.55, 7, 96),
+    new THREE.RingGeometry(9.4, 10, 96),
     new THREE.MeshStandardMaterial({ color: ARENA_BOUNDARY, roughness: 0.6, metalness: 0.15 }),
   )
   boundary.rotation.x = -Math.PI / 2
@@ -74,7 +78,7 @@ export function init(canvas: HTMLCanvasElement) {
     side: THREE.DoubleSide,
     depthWrite: false,
   })
-  for (const radius of [1.75, 3.5, 5.25]) {
+  for (const radius of [2.5, 5, 7.5]) {
     const circle = new THREE.Mesh(
       new THREE.RingGeometry(radius - 0.015, radius + 0.015, 96),
       markingMaterial,
@@ -90,7 +94,7 @@ export function init(canvas: HTMLCanvasElement) {
     const angle = (index / 12) * Math.PI * 2
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
-    radialPositions.push(cos * 4.6, 0, sin * 4.6, cos * 6.45, 0, sin * 6.45)
+    radialPositions.push(cos * 6.6, 0, sin * 6.6, cos * 9.3, 0, sin * 9.3)
   }
   const radialGeometry = new THREE.BufferGeometry()
   radialGeometry.setAttribute('position', new THREE.Float32BufferAttribute(radialPositions, 3))
@@ -116,8 +120,8 @@ export function init(canvas: HTMLCanvasElement) {
     if (width === 0 || height === 0) return
     renderer.setSize(width, height, false)
     camera.aspect = width / height
-    // Layar sempit butuh FOV lebih lebar supaya mobil tetap terbaca.
-    camera.fov = camera.aspect < 1 ? 56 : 44
+    // Hanya FOV yang menyesuaikan layar sempit; zoom kamera tetap.
+    camera.fov = camera.aspect < 1 ? 54 : 48
     camera.updateProjectionMatrix()
   }
   const observer = new ResizeObserver(resize)
@@ -132,7 +136,8 @@ export function init(canvas: HTMLCanvasElement) {
     const elapsed = clock.elapsedTime
     vehicle.advance(dt)
 
-    // Kamera ikut mobil: target dan kamera digeser dengan delta sama supaya sudut orbit tetap.
+    // Kamera ikut posisi rover, bukan rotasinya: target dan kamera digeser dengan delta
+    // yang sama, jadi jarak dan sudut pandang tidak pernah berubah.
     const follow = Math.min(1, dt * 2.5)
     const shiftX = (vehicle.group.position.x - focus.x) * follow
     const shiftZ = (vehicle.group.position.z - focus.z) * follow
