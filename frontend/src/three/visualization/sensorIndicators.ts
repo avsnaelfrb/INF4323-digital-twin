@@ -6,13 +6,35 @@ const CM_TO_UNIT = 0.1
 const SENSOR_Z = -1.28
 const DETECT = 0x22d3ee
 const OBSTACLE = 0xf97316
+// Tepi dalam cincin batas arena (scene.ts): ilustrasi sensor tidak boleh menembusnya.
+const ARENA_RADIUS = 9.4
+const BEAM_HALF_ANGLE = Math.PI / 6
+
+const worldPosition = new THREE.Vector3()
+const worldQuaternion = new THREE.Quaternion()
+const forward = new THREE.Vector3()
+
+// Jarak dari titik (x, z) ke tepi lingkaran arena pada arah sudut tertentu.
+function reachToEdge(x: number, z: number, angle: number) {
+  const dx = Math.cos(angle)
+  const dz = Math.sin(angle)
+  const b = x * dx + z * dz
+  const c = x * x + z * z - ARENA_RADIUS * ARENA_RADIUS
+  const discriminant = b * b - c
+  return discriminant <= 0 ? 0 : -b + Math.sqrt(discriminant)
+}
 
 export function createSensorIndicators() {
   const group = new THREE.Group()
   group.visible = false
 
   // Area deteksi ultrasonik: kerucut pendek di depan bumper, ilustrasi jangkauan, bukan objek.
-  const beamGeometry = new THREE.CircleGeometry(1, 32, Math.PI / 2 - Math.PI / 6, Math.PI / 3)
+  const beamGeometry = new THREE.CircleGeometry(
+    1,
+    32,
+    Math.PI / 2 - BEAM_HALF_ANGLE,
+    BEAM_HALF_ANGLE * 2,
+  )
   beamGeometry.rotateX(-Math.PI / 2)
   const beamMaterial = new THREE.MeshBasicMaterial({
     color: DETECT,
@@ -105,13 +127,28 @@ export function createSensorIndicators() {
     group.visible = visible
     if (!visible || distance === null) return
 
+    // Sisa ruang di depan sampai tepi arena, dicek pada tiga arah kerucut supaya
+    // ilustrasi tidak menembus batas saat rover berada di ujung arena.
+    group.getWorldPosition(worldPosition)
+    group.getWorldQuaternion(worldQuaternion)
+    forward.set(0, 0, -1).applyQuaternion(worldQuaternion)
+    const heading = Math.atan2(forward.z, forward.x)
+    const reach = Math.min(
+      reachToEdge(worldPosition.x, worldPosition.z, heading),
+      reachToEdge(worldPosition.x, worldPosition.z, heading - BEAM_HALF_ANGLE),
+      reachToEdge(worldPosition.x, worldPosition.z, heading + BEAM_HALF_ANGLE),
+    )
+    const allowance = Math.max(reach - Math.abs(SENSOR_Z), 0)
+    const measured = distance * CM_TO_UNIT
+
     // Area deteksi selalu tampil selama sensor mengirim data; penanda objek hanya saat ambang terlampaui.
-    const beamLength = Math.min(distance * CM_TO_UNIT, 6.4)
+    const beamLength = Math.min(measured, allowance)
     beam.position.z = SENSOR_Z
     beam.scale.set(beamLength, 1, beamLength)
     beamMaterial.opacity = 0.12 + 0.04 * Math.sin(elapsed * 3)
 
-    const obstacle = state.virtual.obstacle_visible
+    // Bacaan yang ujungnya di luar arena tidak digambar, bukan dipotong, supaya jarak tidak salah.
+    const obstacle = state.virtual.obstacle_visible && measured <= allowance
     ring.visible = obstacle
     panel.visible = obstacle
     label.visible = obstacle
