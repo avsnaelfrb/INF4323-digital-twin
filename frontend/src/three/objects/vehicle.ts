@@ -18,7 +18,7 @@ const LED_COLORS: Record<ConnectionStatus, number> = {
 const FORWARD_SPEED = 1.2 // unit per detik
 const REVERSE_SPEED = 0.8
 const TURN_RATE = 1.6 // radian per detik, berputar di tempat seperti firmware
-const ARENA_RADIUS = 5.6
+const ARENA_RADIUS = 8.2
 
 // Robot mini tanpa kabin: chassis persegi, ban tebal, panel elektronik di atas.
 // Posisi di scene murni animasi visual, bukan odometri: firmware tidak melaporkan posisi.
