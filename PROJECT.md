@@ -42,7 +42,7 @@ Hasil akhir yang diharapkan adalah aplikasi Digital Twin yang mampu:
 - Menerima dan memvisualisasikan data sensor.
 - Memunculkan indikator atau representasi objek ketika sensor mendeteksi kondisi tertentu.
 - Menampilkan informasi jarak objek berdasarkan sensor ultrasonic.
-- Menampilkan status deteksi gerakan berdasarkan sensor PIR.
+- Menampilkan kecepatan putaran roda berdasarkan sensor hall effect.
 - Memberikan kontrol dasar terhadap kendaraan fisik melalui aplikasi, apabila integrasi kontrol berhasil diterapkan.
 
 ---
@@ -77,8 +77,8 @@ Contoh perilaku:
 | Ultrasonic tidak mendeteksi objek dalam ambang jarak | Indikator obstacle tidak aktif |
 | Ultrasonic mendeteksi objek | Indikator obstacle muncul |
 | Jarak objek berubah | Informasi jarak diperbarui |
-| PIR mendeteksi gerakan | Indikator gerakan aktif |
-| PIR tidak lagi mendeteksi gerakan | Indikator gerakan dinonaktifkan setelah mekanisme timeout atau konfirmasi |
+| Hall effect membaca putaran roda | Nilai kecepatan roda (RPM) diperbarui |
+| Roda berhenti | Nilai RPM menjadi 0 |
 
 Representasi objek virtual tidak dimaksudkan sebagai rekonstruksi objek fisik yang sebenarnya.
 
@@ -108,7 +108,7 @@ Sistem dirancang untuk mendukung komunikasi dua arah.
 - Data sensor.
 - Status kendaraan.
 - Informasi jarak.
-- Status deteksi gerakan.
+- Kecepatan putaran roda.
 
 **Digital to Physical:**
 - Perintah bergerak maju.
@@ -137,15 +137,15 @@ Tanggung jawab:
 
 ### 4.2 Sensors
 
-**HC-SR501 PIR Motion Sensor**
+**Hall Effect Sensor**
 
 Fungsi:
-- Mendeteksi perubahan radiasi inframerah akibat pergerakan objek.
-- Memberikan informasi apakah gerakan terdeteksi atau tidak.
+- Membaca pulsa magnet yang dipasang pada roda.
+- Menghasilkan data putaran roda (RPM) sebagai dasar informasi kecepatan kendaraan.
 
 Keterbatasan:
-- Tidak mengukur jarak.
-- Tidak memberikan koordinat objek.
+- Hanya membaca putaran roda, bukan posisi atau jarak objek di sekitar kendaraan.
+- Perlu kalibrasi jumlah magnet per revolusi dan interval sampling untuk menghitung RPM.
 - Tidak mengidentifikasi objek.
 
 **HC-SR04 Ultrasonic Sensor**
@@ -167,7 +167,7 @@ Catatan: Pin ECHO HC-SR04 menggunakan level logika 5V. Tegangan harus diturunkan
 Komponen kendaraan yang direncanakan:
 
 - ESP8266 NodeMCU.
-- HC-SR501 PIR.
+- Hall effect sensor (magnet pada roda).
 - HC-SR04 Ultrasonic.
 - Chassis mobil 2WD.
 - Dua DC geared motors.
@@ -319,7 +319,7 @@ Menampilkan informasi sensor secara langsung.
 Informasi yang ditampilkan:
 
 - Ultrasonic distance (cm).
-- PIR motion detection.
+- Hall effect wheel speed (RPM).
 - Vehicle status.
 - Device connection status.
 - Last sensor update.
@@ -335,15 +335,16 @@ Perilaku:
 
 Representasi obstacle hanya merupakan visualisasi hasil pengukuran sensor, bukan rekonstruksi objek fisik.
 
-### Feature 4: Motion Detection Visualization
+### Feature 4: Wheel Speed Monitoring
 
-PIR digunakan untuk mendeteksi gerakan.
+Hall effect digunakan untuk membaca putaran roda.
 
 Perilaku:
-- Ketika PIR aktif, indikator motion detection muncul.
-- Ketika PIR tidak aktif, indikator dinonaktifkan setelah mekanisme timeout atau konfirmasi.
+- Nilai RPM diperbarui berdasarkan pulsa magnet pada roda.
+- Ketika roda berhenti, nilai RPM menjadi 0; data yang belum tersedia tetap null.
+- Kecepatan roda ditampilkan di dashboard dan tidak dipakai untuk mengklaim posisi kendaraan.
 
-Jangan menampilkan posisi manusia secara presisi karena PIR tidak menyediakan informasi koordinat.
+Hall effect tidak memberikan informasi posisi, jarak, atau identitas objek.
 
 ### Feature 5: Vehicle Control
 
@@ -394,8 +395,8 @@ Contoh struktur data awal:
       "detected": true,
       "distance_cm": 15
     },
-    "pir": {
-      "motion_detected": false
+    "hall_effect": {
+      "rpm": 0
     }
   }
 }
@@ -436,7 +437,7 @@ Rancangan arsitektur:
                         |
                +--------+--------+
                |                 |
-          HC-SR04              PIR
+          HC-SR04        Hall effect
                |                 |
                +--------+--------+
                         |
@@ -529,10 +530,10 @@ Simulation Mode tidak boleh dicampurkan dengan Physical Mode secara diam-diam. T
 - Implementasi Digital Twin pada Mini Smart Car.
 - Lingkungan virtual 3D sederhana.
 - Integrasi ESP8266.
-- Integrasi PIR dan ultrasonic.
+- Integrasi hall effect dan ultrasonic.
 - Monitoring sensor secara real-time.
 - Dynamic obstacle visualization.
-- Motion detection visualization.
+- Wheel speed monitoring.
 - Komunikasi MQTT.
 - Dashboard monitoring.
 - Simulation Mode.
@@ -556,9 +557,9 @@ Fitur berikut tidak menjadi target versi awal:
 
 ### Important Technical Limitations
 
-1. PIR tidak mengukur jarak dan tidak memberikan koordinat objek.
+1. Hall effect hanya mengukur putaran roda; tidak memberikan jarak, koordinat, atau identitas objek.
 2. Ultrasonic hanya memberikan estimasi jarak berdasarkan pantulan gelombang suara.
-3. Kedua sensor tidak dapat mengidentifikasi jenis objek secara akurat.
+3. Tidak ada sensor yang dapat mengidentifikasi jenis objek secara akurat.
 4. Posisi virtual kendaraan tidak otomatis merepresentasikan koordinat fisik kendaraan.
 5. Visualisasi obstacle merupakan representasi hasil deteksi, bukan hasil rekonstruksi objek.
 6. Digital Twin harus membedakan data aktual, data simulasi, dan data yang sudah kedaluwarsa.
@@ -600,7 +601,6 @@ Task:
 - Menambahkan kamera dan lighting.
 - Menambahkan visualisasi sensor.
 - Membuat indikator obstacle.
-- Membuat indikator motion detection.
 
 Acceptance Criteria:
 - Lingkungan 3D dapat dirender.
@@ -615,9 +615,9 @@ Menguji perilaku Digital Twin tanpa hardware.
 
 Task:
 - Membuat mock ultrasonic data.
-- Membuat mock PIR data.
+- Membuat mock hall effect data (RPM).
 - Membuat simulasi perubahan jarak.
-- Membuat simulasi event deteksi gerakan.
+- Membuat simulasi perubahan RPM roda.
 - Menghubungkan mock data ke Digital Twin State.
 
 Acceptance Criteria:
@@ -634,7 +634,7 @@ Menghubungkan perangkat fisik dengan backend.
 Task:
 - Menyiapkan firmware ESP8266.
 - Mengintegrasikan HC-SR04.
-- Mengintegrasikan HC-SR501.
+- Mengintegrasikan hall effect sensor.
 - Menyiapkan MQTT broker.
 - Mengirim telemetry.
 - Menguji komunikasi dengan backend.
@@ -660,7 +660,7 @@ Task:
 Acceptance Criteria:
 - Pembacaan sensor aktual terlihat di dashboard.
 - Indikator obstacle mengikuti pembacaan ultrasonic.
-- Indikator gerakan mengikuti pembacaan PIR.
+- Nilai RPM mengikuti pembacaan hall effect.
 - Dashboard memperlihatkan kondisi koneksi yang benar.
 
 ### Phase 6: Vehicle Control
@@ -808,7 +808,7 @@ Proyek versi awal dianggap berhasil ketika:
 - Backend dapat mengelola Digital Twin State.
 - Frontend dapat menerima pembaruan data secara real-time.
 - Informasi ultrasonic dapat divisualisasikan.
-- Informasi PIR dapat divisualisasikan.
+- Informasi kecepatan roda (hall effect) dapat divisualisasikan.
 - Indikator virtual berubah mengikuti kondisi sensor.
 - Simulation Mode dan Physical Mode dapat dibedakan.
 - Sistem dapat menunjukkan status koneksi perangkat.
